@@ -22,6 +22,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Providers } from "@/components/Providers";
 import { PulseSyncProvider } from "@/components/PulseSyncProvider";
+import { CmsEditBridge } from "@/components/CmsEditBridge";
 import { Navbar } from "@/components/Navbar";
 import { CustomCursor } from "@/components/CustomCursor";
 import { ScrollProgress } from "@/components/ScrollProgress";
@@ -119,6 +120,7 @@ export default function RootLayout({
         <CustomCursor />
         <ScrollProgress />
         <PulseSyncProvider>
+          <CmsEditBridge />
           <Providers>
             <Navbar />
             {children}

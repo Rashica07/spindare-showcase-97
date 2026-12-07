@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NovusPulse } from '@/lib/novus-pulse';
+import { draftBlocks, editorOrigin } from '@/lib/cms-bridge';
 
 // Public content pipeline — no credentials needed.
 // The site reads published content via the public endpoint and stays in
@@ -140,6 +141,20 @@ export function PulseSyncProvider({ children }: { children: React.ReactNode }) {
   const [pages, setPages] = useState<Record<string, any>>({});
   const [isConnected, setIsConnected] = useState(false);
 
+  // Inside the CMS visual editor the page shows the editor's DRAFT: it follows the editor's
+  // messages and ignores live updates, so published content never overwrites unsaved edits.
+  useEffect(() => {
+    const origin = editorOrigin(window.location.search, window.parent !== window);
+    if (!origin) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== origin) return;
+      const blocks = draftBlocks(e.data);
+      if (blocks) setPages((prev) => ({ ...prev, [HOME_SLUG]: normaliseContent({ ...(prev[HOME_SLUG] ?? {}), blocks }) }));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
   useEffect(() => {
     if (!PULSE_URL) return;
 
@@ -164,7 +179,8 @@ export function PulseSyncProvider({ children }: { children: React.ReactNode }) {
             pagesMap[p.slug] = normaliseContent(p.content);
           }
         }
-        setPages(pagesMap);
+        // In the editor a draft may already be showing: keep it over the published home page.
+        setPages((prev) => (editorOrigin(window.location.search, window.parent !== window) && prev[HOME_SLUG] ? { ...pagesMap, [HOME_SLUG]: prev[HOME_SLUG] } : pagesMap));
       })
       .catch(() => {
         // Non-fatal: every page has bundled copy to fall back to.
@@ -183,7 +199,9 @@ export function PulseSyncProvider({ children }: { children: React.ReactNode }) {
     // 2. Live updates (public realtime room — published pages only)
     pulse.subscribePublic(tenantSlug);
 
+    const inEditor = !!editorOrigin(window.location.search, window.parent !== window);
     const onPage = (payload: any) => {
+      if (inEditor) return;
       if (payload?.slug && payload.content) {
         setPages(prev => ({ ...prev, [payload.slug]: normaliseContent(payload.content) }));
       }
